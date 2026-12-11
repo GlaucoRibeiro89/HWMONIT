@@ -64,6 +64,12 @@
                                 <parameter>$.body.summary.avg_dbm</parameter>
                             </parameters>
                         </step>
+                        <step>
+                            <type>JAVASCRIPT</type>
+                            <parameters>
+                                <parameter>if (value === null || value === "null" || value === "") { return 0; } return value;</parameter>
+                            </parameters>
+                        </step>
                     </preprocessing>
                     <master_item>
                         <key>HWMONIT</key>
@@ -163,6 +169,12 @@
                                     <type>JSONPATH</type>
                                     <parameters>
                                         <parameter>$.body.pons[?(@.port == '{#PORT}')].avg_dbm.first()</parameter>
+                                    </parameters>
+                                </step>
+                                <step>
+                                    <type>JAVASCRIPT</type>
+                                    <parameters>
+                                        <parameter>if (value === null || value === "null" || value === "") { return 0; } return value;</parameter>
                                     </parameters>
                                 </step>
                             </preprocessing>
@@ -337,6 +349,12 @@
                                     <type>JSONPATH</type>
                                     <parameters>
                                         <parameter>$.body.slots[?(@.slot_path == '{#SLOT_PATH}')].avg_dbm.first()</parameter>
+                                    </parameters>
+                                </step>
+                                <step>
+                                    <type>JAVASCRIPT</type>
+                                    <parameters>
+                                        <parameter>if (value === null || value === "null" || value === "") { return 0; } return value;</parameter>
                                     </parameters>
                                 </step>
                             </preprocessing>

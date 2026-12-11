@@ -167,6 +167,29 @@ Para utilização com o Zabbix:
 3. Configure esse ID no arquivo `.env`
 4. Importe e aplique os templates necessários
 
+### Itens de RX médio (`avg_dbm`) e PONs/Slots vazios
+
+Quando uma PON ou um Slot fica sem nenhuma ONT online (por exemplo, depois que todos os clientes são migrados para outra PON), a API retorna `avg_dbm: null` para esse PON/Slot em `/api/v1/summary/olt` (não há amostras de potência pra calcular a média).
+
+Um item Zabbix do tipo `Numeric (float)` alimentado só por `JSONPath` **não trata esse `null` automaticamente**: o passo de pré-processamento não falha (o JSONPath encontra e extrai o valor `null` normalmente), mas a conversão final do resultado para `Numeric (float)` falha com o erro:
+
+```
+Value of type "string" is not suitable for value type "Numeric (float)". Value "null"
+```
+
+Isso deixa o item em estado `Not supported`, sem receber valores novos — e, como o trigger usa `last()`, ele fica travado no último valor válido (podendo manter um alerta de potência baixa preso indefinidamente, mesmo com a PON/Slot vazia).
+
+**Fix aplicado** (já refletido em `zbx_export_templates.xml`, itens `olt.pon.avgdbm[{#PORT}]`, `olt.slot.avgdbm[{#SLOT_PATH}]` e `olt.dbm.avg`): um segundo passo de pré-processamento, `JavaScript`, depois do `JSONPath`, convertendo `null`/`"null"`/vazio em `0` antes da conversão de tipo:
+
+```js
+if (value === null || value === "null" || value === "") { return 0; }
+return value;
+```
+
+Importante: como esses itens de PON e Slot são gerados por **item prototypes** dentro de regras de descoberta (LLD), o ajuste precisa ser feito no **prototype** (nível de Template), nunca só no item já materializado em um host — caso contrário, a próxima execução da LLD reverte a alteração manual feita direto no host.
+
+Ao reimportar o template atualizado, force a reexecução da regra de descoberta (`Execute now`) nos hosts existentes para que os itens já criados recebam o novo pré-processamento sem esperar o próximo ciclo natural.
+
 ---
 
 ## Subindo a stack
