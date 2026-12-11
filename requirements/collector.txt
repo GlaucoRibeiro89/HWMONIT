@@ -3,4 +3,5 @@ uvicorn
 netmiko
 mysql-connector-python
 pydantic
-cryptography==44.0.2paramiko<4
+cryptography==44.0.2
+paramiko<4
