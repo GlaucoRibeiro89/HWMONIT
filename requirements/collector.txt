@@ -1,7 +1,7 @@
-fastapi
-uvicorn
+fastapi==0.167.0
+uvicorn==0.56.0
 netmiko==4.8.0
-mysql-connector-python
-pydantic
+mysql-connector-python==26.10.0
+pydantic==2.14.4
 cryptography==44.0.2
 paramiko==3.5.1
