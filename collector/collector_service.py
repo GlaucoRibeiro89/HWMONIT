@@ -25,6 +25,7 @@ mysqlConfig = {
 EMPTY_PON_SENTINEL_ONT_ID = int(os.getenv("EMPTY_PON_SENTINEL_ONT_ID", "65535"))
 LOCK_ERRO_RETRY = int(os.getenv("LOCK_ERRO_RETRY", os.getenv("LOCK_ERROR_RETRY", "3")))
 LOCK_ERROR_RETRY_SLEEP = float(os.getenv("LOCK_ERROR_RETRY_SLEEP", "1"))
+DB_CHUNK_SIZE = int(os.getenv("DB_CHUNK_SIZE", "500"))
 TRACE_OLT_PHASES = os.getenv("TRACE_OLT_PHASES", "1").strip().lower() in ("1", "true", "yes", "on")
 
 
@@ -399,8 +400,10 @@ def SavePonInfo(olt_ip: str, ponInfo: List[Dict[str, Any]]) -> Dict[str, int]:
             conn_db = get_db()
             cursor = conn_db.cursor()
             conn_db.start_transaction()
-            cursor.executemany(sql_upsert, values)
-            conn_db.commit()
+            # chunks curtos: locks liberados a cada commit, sem segurar 8k linhas de uma vez
+            for i in range(0, len(values), DB_CHUNK_SIZE):
+                cursor.executemany(sql_upsert, values[i:i + DB_CHUNK_SIZE])
+                conn_db.commit()
 
             trace_phase(
                 "db_save_ok",

@@ -105,22 +105,29 @@ def delete_olt_states_by_ips(conn, ips):
 
 
 def delete_stale_onts(conn) -> int:
-    sql = f"""
-        DELETE os
-        FROM ont_status os
-        LEFT JOIN olt_collect_state ocs
-            ON ocs.ip = os.ip
-        WHERE os.updated_at < (NOW() - INTERVAL %s MINUTE)
-          AND NOT (
-              ocs.status = 'running'
-              AND ocs.is_locked = 1
-              AND ocs.lock_expires_at IS NOT NULL
-              AND ocs.lock_expires_at >= NOW(3)
+    # lotes pequenos + índice em updated_at: não trava a tabela inteira enquanto os collectors gravam
+    sql = """
+        DELETE FROM ont_status
+        WHERE updated_at < (NOW() - INTERVAL %s MINUTE)
+          AND ip IN (
+              SELECT ip FROM olt_collect_state
+              WHERE NOT (
+                  status = 'running'
+                  AND is_locked = 1
+                  AND lock_expires_at IS NOT NULL
+                  AND lock_expires_at >= NOW(3)
+              )
           )
+        LIMIT 1000
     """
-    with conn.cursor() as cursor:
-        affected = cursor.execute(sql, (ONT_STALE_MINUTES,))
-    return affected
+    total = 0
+    while True:
+        with conn.cursor() as cursor:
+            affected = cursor.execute(sql, (ONT_STALE_MINUTES,))
+        conn.commit()
+        total += affected
+        if affected < 1000:
+            return total
 
 
 def run_once():

@@ -23,7 +23,8 @@ CREATE TABLE ont_status (
     UNIQUE KEY uniq_ont_current (ip, slot, pon, ont_id),
     KEY idx_sn (sn),
     KEY idx_port (ip, slot, pon),
-    KEY idx_state (run_state)
+    KEY idx_state (run_state),
+    KEY idx_updated (updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE olt_collect_state (
