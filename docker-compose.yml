@@ -5,6 +5,8 @@ services:
     image: mysql:8.4
     container_name: hwmonit-db
     restart: unless-stopped
+    # sem replicação/PITR: binlog só enche o disco com os upserts constantes
+    command: ["--skip-log-bin"]
     env_file:
       - .env
     environment:
