@@ -463,6 +463,81 @@ def ont_by_serial(
         }
     )
 
+@app.get("/api/v1/ont/list")
+def ont_list(
+    ip: str = Query(..., description="IP da OLT"),
+    slot: Optional[int] = Query(None, ge=0, description="Slot (opcional)"),
+    pon: Optional[int] = Query(None, ge=0, description="PON (opcional, exige slot)"),
+):
+    olt_ip = validate_ip(ip)
+    if pon is not None and slot is None:
+        raise HTTPException(status_code=400, detail="Filtro por pon exige slot")
+
+    sql = """
+        SELECT
+            slot, pon, ont_id, port, sn, run_state, last_down_cause,
+            last_uptime, last_downtime, rx_power_dbm, tx_power_dbm,
+            distance_m, ont_type, description, updated_at
+        FROM ont_status
+        WHERE ip = %s
+          AND ont_id <> %s
+    """
+    params = [olt_ip, EMPTY_PON_SENTINEL_ONT_ID]
+
+    if slot is not None:
+        sql += " AND slot = %s"
+        params.append(slot)
+    if pon is not None:
+        sql += " AND pon = %s"
+        params.append(pon)
+
+    sql += " ORDER BY slot, pon, ont_id"
+
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(sql, tuple(params))
+                rows = cursor.fetchall()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Erro ao consultar banco: {exc}") from exc
+
+    def iso(value):
+        return value.isoformat(sep=" ") if value else None
+
+    data = []
+    for row in rows:
+        run_state = normalize_text(row.get("run_state"))
+        last_down_cause = normalize_text(row.get("last_down_cause"))
+        rx_power_dbm = parse_float_or_none(row.get("rx_power_dbm"))
+
+        data.append({
+            "serial": row.get("sn"),
+            "port": row.get("port"),
+            "slot": row.get("slot"),
+            "pon": row.get("pon"),
+            "ont_id": row.get("ont_id"),
+            "status": map_ont_result(run_state, last_down_cause, rx_power_dbm),
+            "run_state_text": run_state,
+            "last_down_cause_text": last_down_cause,
+            "last_uptime": iso(row.get("last_uptime")),
+            "last_downtime": iso(row.get("last_downtime")),
+            "rx_power_dbm": rx_power_dbm,
+            "tx_power_dbm": parse_float_or_none(row.get("tx_power_dbm")),
+            "distance_m": row.get("distance_m"),
+            "ont_type": row.get("ont_type"),
+            "description": row.get("description"),
+            "updated_at": iso(row.get("updated_at")),
+        })
+
+    return JSONResponse(content={
+        "ip": olt_ip,
+        "slot": slot,
+        "pon": pon,
+        "total": len(data),
+        "onts": data,
+    })
+
+
 @app.get("/api/v1/worst-power")
 def worst_power_onts(
     ip: str = Query(..., description="IP da OLT"),
